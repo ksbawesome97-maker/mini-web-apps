@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro Timer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transition: background 0.6s;
+  }
+  body.work { background: #1a1a2e; color: #e0e0e0; }
+  body.break { background: #0f3d3e; color: #e0e0e0; }
+  body.long-break { background: #2d132c; color: #e0e0e0; }
+
+  .container { text-align: center; }
+  .mode-label { font-size: 1.2rem; text-transform: uppercase; letter-spacing: 4px; opacity: 0.7; margin-bottom: 1rem; }
+
+  .timer {
+    font-size: 8rem; font-weight: 200; font-variant-numeric: tabular-nums;
+    line-height: 1; margin-bottom: 2rem;
+  }
+
+  .controls { display: flex; gap: 1rem; justify-content: center; margin-bottom: 2rem; }
+  button {
+    padding: 0.8rem 2rem; font-size: 1rem; border: 2px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.1); color: inherit; border-radius: 999px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  button:hover { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.5); }
+
+  .mode-buttons { display: flex; gap: 0.5rem; justify-content: center; margin-bottom: 2rem; }
+  .mode-buttons button { padding: 0.5rem 1.2rem; font-size: 0.85rem; }
+  .mode-buttons button.active { background: rgba(255,255,255,0.25); border-color: rgba(255,255,255,0.6); }
+
+  .stats {
+    display: flex; gap: 2rem; justify-content: center; opacity: 0.6; font-size: 0.9rem;
+  }
+  .dots { margin-top: 1rem; display: flex; gap: 0.5rem; justify-content: center; }
+  .dot {
+    width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4);
+  }
+  .dot.filled { background: rgba(255,255,255,0.6); }
+</style>
+</head>
+<body class="work">
+<div class="container">
+  <div class="mode-buttons">
+    <button class="active" onclick="setMode('work')">Focus</button>
+    <button onclick="setMode('break')">Break</button>
+    <button onclick="setMode('long-break')">Long Break</button>
+  </div>
+  <div class="mode-label" id="modeLabel">Focus Time</div>
+  <div class="timer" id="timer">25:00</div>
+  <div class="controls">
+    <button id="startBtn" onclick="toggle()">Start</button>
+    <button onclick="reset()">Reset</button>
+  </div>
+  <div class="dots" id="dots"></div>
+  <div class="stats">
+    <span>Sessions: <strong id="sessionCount">0</strong></span>
+    <span>Total focus: <strong id="totalTime">0m</strong></span>
+  </div>
+</div>
+
+<script>
+  const DURATIONS = { work: 25*60, break: 5*60, 'long-break': 15*60 };
+  const LABELS = { work: 'Focus Time', break: 'Short Break', 'long-break': 'Long Break' };
+  let mode = 'work', timeLeft = DURATIONS.work, running = false, interval = null;
+  let sessions = 0, totalSeconds = 0, pomodorosInSet = 0;
+
+  function render() {
+    const m = Math.floor(timeLeft / 60), s = timeLeft % 60;
+    document.getElementById('timer').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    document.getElementById('modeLabel').textContent = LABELS[mode];
+    document.getElementById('startBtn').textContent = running ? 'Pause' : 'Start';
+    document.getElementById('sessionCount').textContent = sessions;
+    document.getElementById('totalTime').textContent = `${Math.floor(totalSeconds/60)}m`;
+    document.body.className = mode;
+    document.querySelectorAll('.mode-buttons button').forEach((b,i) => {
+      b.classList.toggle('active', b.textContent.toLowerCase().replace(' ','') ===
+        {work:'focus', break:'break', 'long-break':'longbreak'}[mode]);
+    });
+    const dots = document.getElementById('dots');
+    dots.innerHTML = '';
+    for (let i = 0; i < 4; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i < pomodorosInSet ? ' filled' : '');
+      dots.appendChild(d);
+    }
+    document.title = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')} — Pomodoro`;
+  }
+
+  function toggle() {
+    if (running) { clearInterval(interval); running = false; }
+    else { running = true; interval = setInterval(tick, 1000); }
+    render();
+  }
+
+  function tick() {
+    if (timeLeft <= 0) {
+      clearInterval(interval); running = false;
+      if (mode === 'work') {
+        sessions++; totalSeconds += DURATIONS.work; pomodorosInSet++;
+        if (pomodorosInSet >= 4) { pomodorosInSet = 0; setMode('long-break'); }
+        else setMode('break');
+        notify();
+      } else { setMode('work'); notify(); }
+      return;
+    }
+    timeLeft--;
+    if (mode === 'work') totalSeconds++;
+    render();
+  }
+
+  function setMode(m) {
+    clearInterval(interval); running = false;
+    mode = m; timeLeft = DURATIONS[m]; render();
+  }
+
+  function reset() { clearInterval(interval); running = false; timeLeft = DURATIONS[mode]; render(); }
+
+  function notify() {
+    if (Notification.permission === 'granted') new Notification(mode === 'work' ? 'Time to focus!' : 'Break time!');
+    else if (Notification.permission !== 'denied') Notification.requestPermission();
+    render();
+  }
+
+  render();
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+</script>
+</body>
+</html>
