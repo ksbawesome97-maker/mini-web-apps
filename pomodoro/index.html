@@ -104,7 +104,7 @@
     if (timeLeft <= 0) {
       clearInterval(interval); running = false;
       if (mode === 'work') {
-        sessions++; totalSeconds += DURATIONS.work; pomodorosInSet++;
+        sessions++; pomodorosInSet++;
         if (pomodorosInSet >= 4) { pomodorosInSet = 0; setMode('long-break'); }
         else setMode('break');
         notify();
